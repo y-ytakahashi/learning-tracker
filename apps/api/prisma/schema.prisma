@@ -1,0 +1,142 @@
+// ============================================================================
+// Prisma スキーマ (Step 2)
+// テーブル構成: users / entries / tags / entry_tags / reference_links /
+//               tag_summary_daily
+//
+// インデックス設計方針:
+//   - entries.user_id + studied_at: 一覧表示が「ユーザー別・日付降順」で頻発するため複合 B-tree
+//   - entries.search_vector: 全文検索 (tsvector) を GIN インデックスで高速化
+//   - entry_tags.tag_id: タグ絞り込み JOIN の高速化
+//   - entries.deleted_at: 論理削除済みを常に除外するため部分インデックス (WHERE deleted_at IS NULL)
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  entries         Entry[]
+  tags            Tag[]
+  tagSummaryDaily TagSummaryDaily[]
+  refreshTokens   RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Entry {
+  id              String    @id @default(cuid())
+  userId          String    @map("user_id")
+  title           String
+  content         String
+  problemFaced    String?   @map("problem_faced")
+  solution        String?
+  durationMinutes Int       @map("duration_minutes")
+  studiedAt       DateTime  @map("studied_at") @db.Date
+  // search_vector は Prisma が直接生成カラムをサポートしないため
+  // migration SQL で ALTER TABLE を使って追加する (後述のカスタム migration を参照)
+  deletedAt       DateTime? @map("deleted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entryTags      EntryTag[]
+  referenceLinks ReferenceLink[]
+
+  // 複合 B-tree: ユーザー別・日付降順の一覧取得が頻発するため
+  @@index([userId, studiedAt])
+  // 部分インデックス: 論理削除済みを常に除外するクエリが多いため未削除レコードのみを対象にする
+  // Prisma はカスタム WHERE 句付きインデックスを schema.prisma で直接記述できないため
+  // migration SQL に手動で追加する (後述のカスタム migration を参照)
+  @@map("entries")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  color     String   @default("#6B7280")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entryTags       EntryTag[]
+  tagSummaryDaily TagSummaryDaily[]
+
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+model EntryTag {
+  entryId String @map("entry_id")
+  tagId   String @map("tag_id")
+
+  entry Entry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  // B-tree: タグ絞り込み時の JOIN を高速化するため tag_id に単独インデックス
+  @@id([entryId, tagId])
+  @@index([tagId])
+  @@map("entry_tags")
+}
+
+model ReferenceLink {
+  id      String  @id @default(cuid())
+  entryId String  @map("entry_id")
+  url     String
+  label   String?
+
+  entry Entry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@map("reference_links")
+}
+
+// ============================================================================
+// 非正規化サマリーテーブル (オプション機能 - Step 7 で利用)
+// 目的: ダッシュボード集計の「最適化実装」パターン。
+//
+// 更新タイミングの 2 パターン比較:
+//   A) エントリー作成/更新時にトランザクション内でこのテーブルを更新する
+//      → 常に最新値を保てるが、エントリー書き込みのレイテンシが増加する
+//   B) 定期バッチ (cron) で全件再集計する
+//      → 書き込みへの影響なし。直近数分のズレを許容できる個人利用なら十分
+//
+// 本実装では B (定期バッチ) を採用する想定でコメントを残している。
+// 実際の集計ロジックは DashboardService#rebuildTagSummaryDaily() を参照。
+// ============================================================================
+model TagSummaryDaily {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  tagId        String   @map("tag_id")
+  date         DateTime @db.Date
+  totalMinutes Int      @default(0) @map("total_minutes")
+  entryCount   Int      @default(0) @map("entry_count")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tagId, date])
+  @@index([userId, date])
+  @@map("tag_summary_daily")
+}

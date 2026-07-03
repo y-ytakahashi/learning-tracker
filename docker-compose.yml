@@ -1,0 +1,25 @@
+# 開発用 PostgreSQL。本番運用は想定せず、ローカルでの学習・検証用。
+# PostgreSQL 17 を使用(全文検索 tsvector / 生成カラム / 部分インデックスを利用するため新しめのバージョンを採用)。
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: learning_tracker_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-learning}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-learning}
+      POSTGRES_DB: ${POSTGRES_DB:-learning_tracker}
+    ports:
+      # ホストの 5432 が他の Postgres と衝突する場合は .env の POSTGRES_PORT を変更する。
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # マイグレーション実行前に DB が ready かどうかを判定できるようにする。
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-learning} -d ${POSTGRES_DB:-learning_tracker}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

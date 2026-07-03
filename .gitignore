@@ -1,0 +1,25 @@
+# 依存
+node_modules/
+
+# 環境変数(実値)
+.env
+.env.local
+apps/*/.env
+apps/*/.env.local
+
+# ビルド成果物
+dist/
+.next/
+out/
+coverage/
+
+# Prisma 生成物(client は generate で再生成可能)
+apps/api/generated/
+
+# OpenAPI から生成される型ファイル(apps/api/openapi.json から再生成可能。
+# openapi.json 自体はレビュー可能な差分として commit する)
+apps/web/lib/api-schema.generated.ts
+
+# ログ・OS
+*.log
+.DS_Store
