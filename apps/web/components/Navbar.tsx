@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { logout, getUserEmail } from '@/lib/auth'
+import { logout } from '@/lib/auth'
+import { useAuthStore } from '@/stores/authStore'
 
 const links = [
   { href: '/', label: 'ダッシュボード' },
@@ -13,11 +13,7 @@ const links = [
 
 export function Navbar() {
   const pathname = usePathname()
-  const [email, setEmail] = useState<string | null>(null)
-
-  useEffect(() => {
-    setEmail(getUserEmail())
-  }, [])
+  const email = useAuthStore((state) => state.email)
 
   return (
     <nav className="bg-indigo-700 text-white">

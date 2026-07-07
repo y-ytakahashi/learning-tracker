@@ -163,7 +163,7 @@ export default function EntriesPage() {
                     </Button>
                   </Link>
                   <Button
-                    variant="danger"
+                    variant="destructive"
                     className="text-xs px-3 py-1"
                     onClick={() => handleDelete(entry.id)}
                   >

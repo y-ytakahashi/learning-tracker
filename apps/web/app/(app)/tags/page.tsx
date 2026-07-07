@@ -129,7 +129,7 @@ export default function TagsPage() {
               ))}
             </div>
           </div>
-          <Button type="submit" loading={loading}>
+          <Button type="submit" disabled={loading}>
             作成
           </Button>
         </form>
@@ -166,7 +166,7 @@ export default function TagsPage() {
                 </div>
                 <Button
                   onClick={() => handleUpdate(tag.id)}
-                  loading={loading}
+                  disabled={loading}
                   className="text-xs px-3 py-1"
                 >
                   保存
@@ -191,7 +191,7 @@ export default function TagsPage() {
                     編集
                   </Button>
                   <Button
-                    variant="danger"
+                    variant="destructive"
                     onClick={() => handleDelete(tag.id)}
                     className="text-xs px-3 py-1"
                   >

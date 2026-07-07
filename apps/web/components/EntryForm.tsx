@@ -20,11 +20,11 @@ type Props = {
   initialData?: Partial<Entry>
   tags: Tag[]
   onSubmit: (data: EntryFormData) => Promise<void>
-  loading?: boolean
+  disabled?: boolean
   submitLabel?: string
 }
 
-export function EntryForm({ initialData, tags, onSubmit, loading, submitLabel = '保存' }: Props) {
+export function EntryForm({ initialData, tags, onSubmit, disabled, submitLabel = '保存' }: Props) {
   const [title, setTitle] = useState(initialData?.title ?? '')
   const [content, setContent] = useState(initialData?.content ?? '')
   const [problemFaced, setProblemFaced] = useState(initialData?.problemFaced ?? '')
@@ -211,7 +211,7 @@ export function EntryForm({ initialData, tags, onSubmit, loading, submitLabel = 
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" loading={loading}>
+        <Button type="submit" disabled={disabled}>
           {submitLabel}
         </Button>
       </div>

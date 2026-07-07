@@ -1,37 +1,49 @@
 'use client'
 
-import { saveTokens, clearTokens, authApi } from './api'
+import { saveTokens, clearTokens, authApi, getEmailFromToken } from './api'
+import { useAuthStore } from '@/stores/authStore'
 
 export async function login(email: string, password: string): Promise<void> {
   const tokens = await authApi.login(email, password)
   saveTokens(tokens)
+  const resolvedEmail = getEmailFromToken(tokens.accessToken) ?? email
+  useAuthStore.getState().setAuth(tokens.accessToken, resolvedEmail)
 }
 
 export async function signup(email: string, password: string): Promise<void> {
   const tokens = await authApi.signup(email, password)
   saveTokens(tokens)
+  const resolvedEmail = getEmailFromToken(tokens.accessToken) ?? email
+  useAuthStore.getState().setAuth(tokens.accessToken, resolvedEmail)
 }
 
 export function logout(): void {
   clearTokens()
+  useAuthStore.getState().clearAuth()
   window.location.href = '/login'
 }
 
+// ストアから accessToken を取得（Client Components 用）
 export function getToken(): string | null {
-  return localStorage.getItem('accessToken')
+  return useAuthStore.getState().accessToken
 }
 
-export function isLoggedIn(): boolean {
-  return !!getToken()
+// ページリロード時に refreshToken でセッションを復元する
+export async function tryRestoreSession(): Promise<void> {
+  const refreshToken = localStorage.getItem('refreshToken')
+  if (!refreshToken) return
+  try {
+    const tokens = await authApi.refresh(refreshToken)
+    saveTokens(tokens)
+    const email = getEmailFromToken(tokens.accessToken) ?? ''
+    useAuthStore.getState().setAuth(tokens.accessToken, email)
+  } catch {
+    // refreshToken が無効な場合はクリアしてログイン画面へ
+    clearTokens()
+    useAuthStore.getState().clearAuth()
+  }
 }
 
 export function getUserEmail(): string | null {
-  const token = getToken()
-  if (!token) return null
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    return (payload.email as string) ?? null
-  } catch {
-    return null
-  }
+  return useAuthStore.getState().email
 }

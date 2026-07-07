@@ -59,7 +59,7 @@ export default function LoginPage() {
               defaultValue={'abc123456'}
             />
           </div>
-          <Button type="submit" loading={isSubmitting} className="w-full">
+          <Button type="submit" disabled={isSubmitting} className="w-full">
             ログイン
           </Button>
         </form>

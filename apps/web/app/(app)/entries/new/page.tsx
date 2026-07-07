@@ -39,7 +39,7 @@ export default function NewEntryPage() {
           {error}
         </div>
       )}
-      <EntryForm tags={tags} onSubmit={handleSubmit} loading={loading} submitLabel="作成する" />
+      <EntryForm tags={tags} onSubmit={handleSubmit} disabled={loading} submitLabel="作成する" />
     </div>
   )
 }

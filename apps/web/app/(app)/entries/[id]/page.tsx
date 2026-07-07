@@ -74,7 +74,7 @@ export default function EntryDetailPage() {
           initialData={entry}
           tags={tags}
           onSubmit={handleUpdate}
-          loading={loading}
+          disabled={loading}
           submitLabel="更新する"
         />
       </div>
@@ -91,7 +91,7 @@ export default function EntryDetailPage() {
           <Button variant="secondary" onClick={() => setEditing(true)}>
             編集
           </Button>
-          <Button variant="danger" onClick={handleDelete}>
+          <Button variant="destructive" onClick={handleDelete}>
             削除
           </Button>
         </div>

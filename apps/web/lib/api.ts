@@ -1,6 +1,7 @@
 // API クライアント: Server/Client Components 両方から使えるユーティリティ
 // Server Components では Authorization ヘッダーを Cookie から注入する。
-// Client Components では localStorage のトークンを使う。
+// Client Components では Zustand ストア (stores/authStore) のトークンを使う。
+// accessToken は localStorage に保存しない（XSS 対策）。
 //
 // 型は apps/api の OpenAPI スキーマ (apps/api/openapi.json) から生成される
 // components["schemas"][...] を参照する。バックエンドのレスポンス形状が変わると
@@ -12,21 +13,23 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
 
 export type TokenPair = components['schemas']['TokenPairEntity']
 
-// ブラウザ用: localStorage からトークンを取得
+// Server Components 用: Cookie からトークンを取得するフォールバック
 function getAccessToken(): string | null {
   if (typeof window === 'undefined') return null
-  return localStorage.getItem('accessToken')
+  // Zustand ストアからの取得は auth.ts の getToken() 経由で行う。
+  // ここでは apiFetch の token 引数未指定時の最終フォールバックとして Cookie を読む。
+  const match = document.cookie.match(/(?:^|;\s*)accessToken=([^;]+)/)
+  return match ? match[1] : null
 }
 
 export function saveTokens(tokens: TokenPair) {
-  localStorage.setItem('accessToken', tokens.accessToken)
+  // accessToken は localStorage に保存しない（XSS 対策）
   localStorage.setItem('refreshToken', tokens.refreshToken)
-  // Server Components が cookies() で読めるよう Cookie にも保存する（max-age は accessToken の有効期限 15m に合わせる）
+  // Server Components が cookies() で読めるよう Cookie にも保存する（max-age は 15m）
   document.cookie = `accessToken=${tokens.accessToken}; path=/; SameSite=Lax; max-age=900`
 }
 
 export function clearTokens() {
-  localStorage.removeItem('accessToken')
   localStorage.removeItem('refreshToken')
   document.cookie = 'accessToken=; path=/; max-age=0'
 }
